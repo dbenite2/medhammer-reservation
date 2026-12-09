@@ -1,11 +1,35 @@
 import type { AlertColor } from "@mui/material/Alert";
 
-export interface Profile {
+/** Row shape returned by `profiles.select('id, is_admin, is_active')`. */
+export interface ProfileRow {
+    id: string;
+    is_admin: boolean | null;
+    is_active: boolean | null;
+}
+
+/** The signed-in user's permissions, parsed from their `ProfileRow`. UX only: Supabase enforces both. */
+export interface CurrentProfile {
+    isAdmin: boolean;
+    isActive: boolean;
+}
+
+/** Row shape returned by `rpc('admin_list_users')`. */
+export interface AdminUser {
     id: string;
     email: string;
-    isActive: boolean;
-    isAdmin: boolean;
-    isEventOrganizer: boolean;
+    display_name: string | null;
+    is_active: boolean;
+    is_admin: boolean;
+    event_organizer: boolean;
+    created_at: string;
+    last_sign_in_at: string | null;
+}
+
+/** One entry of the `invite-users` Edge Function's `results`. */
+export interface InviteResult {
+    email: string;
+    invited: boolean;
+    error?: string;
 }
 
 export interface GameTable {

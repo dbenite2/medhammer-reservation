@@ -35,6 +35,15 @@ export const defaultBookingForm: BookingFormValues = {
     tableId: "",
 };
 
+/** Bookings may run up to midnight (24:00) but never into the next day. */
+export const lastBookableEndHour = 24;
+
+/** Sentinel value of the "all tables" item in the admin's multi-select. */
+export const allTablesOptionValue = "__all_tables__";
+
+/** Keys for the loading placeholder rows of the admin users table. */
+export const adminUsersSkeletonRowKeys = ["skeleton-1", "skeleton-2", "skeleton-3"] as const;
+
 export const calendarLocalizer = dayjsLocalizer(dayjs);
 
 export const calendarViews: View[] = ["month", "week", "day"];

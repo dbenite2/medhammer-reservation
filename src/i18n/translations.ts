@@ -35,6 +35,11 @@ export const translations = {
             signIn: "Iniciar sesión",
             signOut: "Cerrar sesión",
         },
+        profile: {
+            logs: {
+                fetchProfileError: "Error al cargar el perfil:",
+            },
+        },
         calendar: {
             date: "Fecha",
             time: "Hora",

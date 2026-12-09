@@ -1,8 +1,15 @@
 import dayjs from "dayjs";
 import type { User } from "@supabase/supabase-js";
 import type { Translate } from "../i18n/translate";
-import type { CalendarReservationEvent, ReservationRow } from "../types";
-import { defaultHourValue, hourOptionValues, reservationColorVariantCount, tableLabels } from "./constants";
+import type { CalendarReservationEvent, CurrentProfile, InviteResult, ProfileRow, ReservationRow } from "../types";
+import {
+    defaultHourValue,
+    hourOptionValues,
+    lastBookableEndHour,
+    playTimeOptionValues,
+    reservationColorVariantCount,
+    tableLabels,
+} from "./constants";
 
 export const getReservationStart = (date: Date, time: string) => {
     return dayjs(`${dayjs(date).format("YYYY-MM-DD")}T${time}`);
@@ -89,4 +96,57 @@ export const getUserPreferredName = (user: User) => {
 
 export const getUserDisplayName = (user: User, fallback: string) => {
     return getUserPreferredName(user) || user.email?.split("@")[0] || fallback;
+};
+
+/** A missing row or null columns fall back to the database defaults (`is_admin` false, `is_active` true). */
+export const parseCurrentProfile = (row: ProfileRow | null): CurrentProfile => ({
+    isAdmin: row?.is_admin === true,
+    isActive: row?.is_active !== false,
+});
+
+/** Longest booking in hours from `time` ("HH:mm"): admins may book until midnight, regular users up to 5 h. */
+export const getMaxPlayTime = (time: string, isAdmin: boolean) => {
+    if (!isAdmin) return playTimeOptionValues[playTimeOptionValues.length - 1];
+    return lastBookableEndHour - Number(time.slice(0, 2));
+};
+
+/** Admin "end time" choices for a start `time`: one per hour from start + 1 h to 24:00. */
+export const getEndHourOptions = (time: string) => {
+    return Array.from({ length: getMaxPlayTime(time, true) }, (_, index) => {
+        const playTime = index + 1;
+        const endHour = `${String(Number(time.slice(0, 2)) + playTime).padStart(2, "0")}:00`;
+        return { playTime, endHour };
+    });
+};
+
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export const isValidEmail = (email: string) => emailPattern.test(email);
+
+/** Splits pasted text on commas, semicolons, spaces and new lines; trims, lowercases and dedupes. */
+export const parseEmailList = (text: string) => {
+    const emails = text
+        .split(/[\s,;]+/)
+        .map((email) => email.trim().toLowerCase())
+        .filter(Boolean);
+
+    return [...new Set(emails)];
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> => {
+    return typeof value === "object" && value !== null;
+};
+
+/** Parses the `invite-users` response body (`{ results: [...] }`), dropping malformed entries. */
+export const parseInviteResults = (body: unknown): InviteResult[] => {
+    if (!isRecord(body) || !Array.isArray(body.results)) return [];
+
+    return body.results.flatMap((entry: unknown) => {
+        if (!isRecord(entry) || typeof entry.email !== "string") return [];
+        return [{
+            email: entry.email,
+            invited: entry.invited === true,
+            error: typeof entry.error === "string" ? entry.error : undefined,
+        }];
+    });
 };
