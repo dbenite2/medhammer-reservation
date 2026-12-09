@@ -1,16 +1,18 @@
 import type { AlertColor } from "@mui/material/Alert";
 
-/** Row shape returned by `profiles.select('id, is_admin, is_active')`. */
+/** Row shape returned by `profiles.select('id, is_admin, is_active, event_organizer')`. */
 export interface ProfileRow {
     id: string;
     is_admin: boolean | null;
     is_active: boolean | null;
+    event_organizer: boolean | null;
 }
 
 /** The signed-in user's permissions, parsed from their `ProfileRow`. UX only: Supabase enforces both. */
 export interface CurrentProfile {
     isAdmin: boolean;
     isActive: boolean;
+    isEventOrganizer: boolean;
 }
 
 /** Row shape returned by `rpc('admin_list_users')`. */

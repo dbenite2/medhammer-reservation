@@ -98,19 +98,20 @@ export const getUserDisplayName = (user: User, fallback: string) => {
     return getUserPreferredName(user) || user.email?.split("@")[0] || fallback;
 };
 
-/** A missing row or null columns fall back to the database defaults (`is_admin` false, `is_active` true). */
+/** A missing row or null columns fall back to the database defaults (`is_admin` and `event_organizer` false, `is_active` true). */
 export const parseCurrentProfile = (row: ProfileRow | null): CurrentProfile => ({
     isAdmin: row?.is_admin === true,
     isActive: row?.is_active !== false,
+    isEventOrganizer: row?.event_organizer === true,
 });
 
-/** Longest booking in hours from `time` ("HH:mm"): admins may book until midnight, regular users up to 5 h. */
-export const getMaxPlayTime = (time: string, isAdmin: boolean) => {
-    if (!isAdmin) return playTimeOptionValues[playTimeOptionValues.length - 1];
+/** Longest booking in hours from `time` ("HH:mm"): bulk bookers may book until midnight, regular users up to 5 h. */
+export const getMaxPlayTime = (time: string, canBulkBook: boolean) => {
+    if (!canBulkBook) return playTimeOptionValues[playTimeOptionValues.length - 1];
     return lastBookableEndHour - Number(time.slice(0, 2));
 };
 
-/** Admin "end time" choices for a start `time`: one per hour from start + 1 h to 24:00. */
+/** Bulk-booking "end time" choices for a start `time`: one per hour from start + 1 h to 24:00. */
 export const getEndHourOptions = (time: string) => {
     return Array.from({ length: getMaxPlayTime(time, true) }, (_, index) => {
         const playTime = index + 1;

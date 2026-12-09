@@ -46,6 +46,8 @@ const Reserve = ({ user, profile }: Props) => {
 
   const currentUserId = user?.id ?? null;
   const isAdmin = profile?.isAdmin ?? false;
+  // Admins and event organizers may book several tables until midnight; Supabase exempts both from the overlap and 3-booking rules.
+  const canBulkBook = isAdmin || (profile?.isEventOrganizer ?? false);
   const currentUserReservations = currentUserId
     ? events.filter((event) => event.userId === currentUserId && dayjs(event.end).isAfter(dayjs()))
     : [];
@@ -256,7 +258,7 @@ const Reserve = ({ user, profile }: Props) => {
         selectedDate={selectedDate}
         form={bookingForm}
         tables={tables}
-        isAdmin={isAdmin}
+        canBulkBook={canBulkBook}
         creatingReservation={creatingReservation}
         onFormChange={handleBookingFormChange}
         onClose={handleCloseBooking}

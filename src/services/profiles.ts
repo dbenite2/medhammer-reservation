@@ -3,7 +3,7 @@ import { supabase } from "../lib/supabase";
 export const fetchCurrentProfile = (userId: string) => {
     return supabase
         .from("profiles")
-        .select("id, is_admin, is_active")
+        .select("id, is_admin, is_active, event_organizer")
         .eq("id", userId)
         .maybeSingle();
 };

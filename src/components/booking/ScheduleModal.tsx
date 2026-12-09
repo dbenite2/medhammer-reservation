@@ -26,15 +26,15 @@ interface Props {
   selectedDate: Date;
   form: BookingFormValues;
   tables: GameTable[];
-  /** Admins pick several tables and an end time up to midnight; regular users one table and 1–5 h. */
-  isAdmin: boolean;
+  /** Admins and event organizers pick several tables and an end time up to midnight; regular users one table and 1–5 h. */
+  canBulkBook: boolean;
   creatingReservation: boolean;
   onFormChange: (changes: Partial<BookingFormValues>) => void;
   onClose: () => void;
   onSubmit: () => void;
 }
 
-const ScheduleModal = ({ open, selectedDate, form, tables, isAdmin, creatingReservation, onFormChange, onClose, onSubmit }: Props) => {
+const ScheduleModal = ({ open, selectedDate, form, tables, canBulkBook, creatingReservation, onFormChange, onClose, onSubmit }: Props) => {
   const translate = useTranslate();
   const selectedStartIsPast = isReservationStartInPast(selectedDate, form.time);
   // Closing mid-request wouldn't stop the insert, so the dialog stays put until it settles.
@@ -46,7 +46,7 @@ const ScheduleModal = ({ open, selectedDate, form, tables, isAdmin, creatingRese
 
   // The end time is derived from start + playTime, so a later start must shrink playTime to stay before midnight.
   const handleStartTimeChange = (time: string) => {
-    onFormChange({ time, playTime: Math.min(form.playTime, getMaxPlayTime(time, isAdmin)) });
+    onFormChange({ time, playTime: Math.min(form.playTime, getMaxPlayTime(time, canBulkBook)) });
   };
 
   const handleTablesChange = (event: SelectChangeEvent<string[]>) => {
@@ -69,7 +69,7 @@ const ScheduleModal = ({ open, selectedDate, form, tables, isAdmin, creatingRese
   };
 
   const renderDurationField = () => {
-    if (!isAdmin) {
+    if (!canBulkBook) {
       return (
         <FormControl fullWidth>
           <InputLabel id="booking-play-time-label">{translate("reservation.form.playTimeLabel")}</InputLabel>
@@ -109,7 +109,7 @@ const ScheduleModal = ({ open, selectedDate, form, tables, isAdmin, creatingRese
   };
 
   const renderTableField = () => {
-    if (!isAdmin) {
+    if (!canBulkBook) {
       return (
         <FormControl fullWidth>
           <InputLabel id="booking-table-label">{translate("reservation.form.gameTableLabel")}</InputLabel>
