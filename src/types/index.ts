@@ -1,16 +1,56 @@
-export type Profile = {
+import type { AlertColor } from "@mui/material/Alert";
+
+export interface Profile {
     id: string;
     email: string;
     isActive: boolean;
+    isAdmin: boolean;
     isEventOrganizer: boolean;
 }
 
-export type Option = {
-    value: string | number;
-    label: string;
-};
+export interface GameTable {
+    id: string;
+    table_number: number;
+}
 
-export type CalendarReservationEvent = {
+export type ReservationStatus = "confirmed" | "cancelled";
+
+export interface ReservationTableRef {
+    table_number: number;
+}
+
+/** Row shape returned by `reservations.select('*, game_tables(table_number)')`. */
+export interface ReservationRow {
+    id: string;
+    user_id: string;
+    table_id: string;
+    reservation_date: string;
+    start_time: string;
+    play_time: number;
+    status: ReservationStatus | null;
+    created_by_name: string | null;
+    created_by_email: string | null;
+    game_tables: ReservationTableRef | null;
+}
+
+export interface NewReservation {
+    user_id: string;
+    table_id: string;
+    created_by_name: string;
+    created_by_email?: string;
+    reservation_date: string;
+    start_time: string;
+    play_time: number;
+    status: ReservationStatus;
+}
+
+export interface BookingFormValues {
+    time: string;
+    playTime: number;
+    tableId: string;
+}
+
+export interface CalendarReservationEvent {
     id: string;
     title: string;
     userId: string;
@@ -20,4 +60,11 @@ export type CalendarReservationEvent = {
     tableLabel: string;
     start: Date;
     end: Date;
-};
+}
+
+export interface FeedbackModalState {
+    open: boolean;
+    severity: AlertColor;
+    title: string;
+    message: string;
+}

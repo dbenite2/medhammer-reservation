@@ -25,31 +25,39 @@ Because the backend lives elsewhere, **you can't verify DB-side behavior from th
 - **Reservations** (`public.reservations`): `user_id`, `table_id` → `game_tables`, `reservation_date` (YYYY-MM-DD), `start_time` (HH:mm:ss), `play_time` (hours, 1–5), `status` (`'confirmed'` | `'cancelled'` | null), `created_by_name`, `created_by_email`.
   - Cancelling is a soft delete (`status = 'cancelled'`), allowed only for the owner by RLS policy. Reads filter `status.is.null,status.neq.cancelled`.
   - Bookable hours are 06:00–23:00 (`hourOptionValues`). Past days and past start times are blocked on the client.
-- **Tables** (`public.game_tables`, sorted by `table_number`). Display names are hardcoded in `tableLabels` in `src/utils/Constants.ts`. `getTableDisplayName` tries a 1-based lookup first (`table_number - 1`), then falls back to the direct key. Keep that mapping in mind when renaming or adding tables.
+- **Tables** (`public.game_tables`, sorted by `table_number`). Display names are hardcoded in `tableLabels` in `src/utils/constants.ts`. `getTableDisplayName` (`src/utils/functions.ts`) tries a 1-based lookup first (`table_number - 1`), then falls back to the direct key. Keep that mapping in mind when renaming or adding tables.
 
 ## Code map
 
 ```
 src/
-  App.tsx                  MUI theme, session bootstrap, routes (/login, /reserve, / → /reserve)
-  lib/supabase.ts          Supabase client + invite-link detection (runs at import time)
-  pages/Reserve.tsx        Main screen: calendar, data fetching, create/cancel logic (most business logic is here)
-  pages/Login.tsx          Sign-in and invite acceptance/registration
-  components/booking/      ScheduleModal (create), NotificationModal (view/cancel)
-  components/auth/UserMenu.tsx   Header menu + "my reservations"
+  App.tsx                      Session bootstrap (Supabase auth subscription) + routes (/login, /reserve, / → /reserve)
+  lib/supabase.ts              Supabase client + invite-link detection (runs at import time)
+  services/reservations.ts     All Supabase queries / Edge Function calls for booking
+  hooks/useReservations.ts     Loads tables + active reservations, maps rows → calendar events
+  hooks/useFeedbackModal.ts    State for the shared InfoModal feedback dialog
+  pages/Reserve.tsx            Main screen: calendar + create/cancel handlers (receives `user` from App)
+  pages/Login.tsx              Sign-in and invite acceptance/registration
+  components/booking/          CalendarToolbar, ScheduleModal (create), NotificationModal (view/cancel)
+  components/auth/             UserMenu (header), MyReservationsDialog, InviteRedirectToLogin
   components/common/InfoModal.tsx  Shared feedback dialog
-  i18n/                    translations.ts (es only) + useTranslate hook
-  utils/Constants.ts       Hours, play-time options, date helpers, table labels
-  styles/designTokesn.css  CSS color tokens (filename typo is real; don't "fix" without updating the import in main.tsx)
+  i18n/                        translations.ts (es only), translate.ts (resolver), useTranslate hook
+  types/index.ts               Domain + Supabase row types
+  utils/constants.ts           Hours, play-time options, defaults, table labels, calendar config
+  utils/functions.ts           Pure helpers (date guards, table names, row → event mapping)
+  styles/theme.ts              MUI theme
+  styles/designTokens.css      CSS color tokens used by the calendar styles (Reserve.css)
 ```
-
-Empty placeholder files that aren't wired in anywhere: `pages/Admin.tsx`, `schemas/*.ts`, `components/auth/LoginForm.tsx`, `components/booking/{CalendarPicker,TableList,TimeSlots}.tsx`. `pages/Reserve.css.orig` and `pages/Reserve.module.css` are leftovers. The live stylesheet is `Reserve.css`.
 
 ## Conventions
 
+Code style rules live in `.claude/code-style.md`. Read it before writing or reviewing code. The key points:
+
+- The React Compiler is on, so don't write `useMemo`/`useCallback`. Prefer event handlers over effects, and don't declare components inside other components.
 - **All user-facing strings go through `useTranslate()`**, with keys in `src/i18n/translations.ts` (Spanish only, `{{param}}` interpolation). Missing keys render as the key itself.
-- The color palette is defined in two places: the MUI theme in `App.tsx` and the CSS variables in `styles/designTokesn.css`. Keep them in sync when changing colors.
-- Feedback goes through the `InfoModal` + `showFeedbackModal(severity, message)` pattern (duplicated in `Reserve.tsx` and `Login.tsx`).
+- Supabase calls go in `src/services/`, types in `src/types/`, constants and helpers in `src/utils/{constants,functions}.ts`.
+- No `any`, no `as`, no non-null `!`.
+- The color palette lives in two places: `styles/theme.ts` (MUI) and `styles/designTokens.css` (CSS variables). Keep them in sync.
 - Use dayjs for all date math. Dates are stored as local date + time strings, with no timezone handling.
 - Commit style: Conventional Commits, e.g. `fix(reserve-limit): …`, `feat: …`.
 
@@ -66,7 +74,7 @@ yarn preview
 
 - Required env (`.env`, gitignored): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. Without them `supabase.ts` throws at import time.
 - **There are no tests.** Verify changes with `yarn build` and by running the app.
-- **Lint baseline (as of 2026-12):** `yarn lint` already fails with 4 errors: `any` in `ScheduleModal.tsx:17` and `Reserve.tsx:68`, react-refresh in `useTranslate.tsx`, and set-state-in-effect in `Reserve.tsx:255`. Don't add new ones. When reviewing, separate these existing errors from new ones.
+- `yarn build` and `yarn lint` both pass with zero errors. Keep it that way.
 - The build warns that the bundle chunk is over 500 kB. That is a known warning, not a failure.
 
 ## Reviewing changes: checklist
@@ -76,4 +84,5 @@ yarn preview
 - Are new strings in `translations.ts` and not hardcoded?
 - Are both the past-date/time guards and the cancelled-status filter preserved?
 - Does the invite flow still work for a fresh link, a refreshed page mid-invite, and an expired token?
-- Do `yarn build` and `yarn lint` add no new errors beyond the baseline above?
+- Do `yarn build` and `yarn lint` still pass with zero errors?
+- Does the change follow `.claude/code-style.md`?
