@@ -7,11 +7,12 @@ import MyReservationsDialog from "./MyReservationsDialog";
 
 interface Props {
   isSignedIn: boolean;
+  isAdmin: boolean;
   reservations: CalendarReservationEvent[];
   onSignOut: () => Promise<void>;
 }
 
-const UserMenu = ({ isSignedIn, reservations, onSignOut }: Props) => {
+const UserMenu = ({ isSignedIn, isAdmin, reservations, onSignOut }: Props) => {
   const translate = useTranslate();
   const [anchorElement, setAnchorElement] = useState<HTMLElement | null>(null);
   const [reservationsOpen, setReservationsOpen] = useState(false);
@@ -32,8 +33,16 @@ const UserMenu = ({ isSignedIn, reservations, onSignOut }: Props) => {
   };
 
   // MUI's Menu does not accept Fragments as children, so the items are passed as an array.
+  const adminMenuItems = isAdmin
+    ? [
+        <MenuItem key="admin" component={Link} to="/admin" onClick={closeMenu}>
+          {translate("userMenu.admin")}
+        </MenuItem>,
+      ]
+    : [];
   const mobileMenuItems = isSignedIn
     ? [
+        ...adminMenuItems,
         <MenuItem key="reservations" onClick={openReservations}>
           {translate("userMenu.myReservations")}
         </MenuItem>,
@@ -58,6 +67,11 @@ const UserMenu = ({ isSignedIn, reservations, onSignOut }: Props) => {
         <Stack direction="row" spacing={1} useFlexGap>
           {isSignedIn ? (
             <>
+              {isAdmin && (
+                <Button variant="outlined" color="primary" component={Link} to="/admin">
+                  {translate("userMenu.admin")}
+                </Button>
+              )}
               <Button variant="outlined" color="primary" onClick={openReservations}>
                 {translate("userMenu.myReservations")}
               </Button>

@@ -9,7 +9,7 @@ import { useTranslate } from '../i18n/useTranslate';
 import { useFeedbackModal } from '../hooks/useFeedbackModal';
 import { useReservations } from '../hooks/useReservations';
 import { cancelReservation, createReservation, sendReservationConfirmationEmail } from '../services/reservations';
-import type { BookingFormValues, CalendarReservationEvent } from '../types';
+import type { BookingFormValues, CalendarReservationEvent, CurrentProfile } from '../types';
 import { calendarLocalizer, calendarViews, defaultBookingForm, hourOptionValues } from '../utils/constants';
 import {
   getCalendarDayProps,
@@ -28,9 +28,11 @@ import InfoModal from '../components/common/InfoModal';
 
 interface Props {
   user: User | null;
+  /** `null` while signed out or while the profile loads; treated as a regular, active user. */
+  profile: CurrentProfile | null;
 }
 
-const Reserve = ({ user }: Props) => {
+const Reserve = ({ user, profile }: Props) => {
   const translate = useTranslate();
   const { tables, events, loadReservations } = useReservations();
   const { feedbackModal, showFeedback, closeFeedback } = useFeedbackModal();
@@ -43,6 +45,7 @@ const Reserve = ({ user }: Props) => {
   const [cancelingReservation, setCancelingReservation] = useState(false);
 
   const currentUserId = user?.id ?? null;
+  const isAdmin = profile?.isAdmin ?? false;
   const currentUserReservations = currentUserId
     ? events.filter((event) => event.userId === currentUserId && dayjs(event.end).isAfter(dayjs()))
     : [];
@@ -207,6 +210,7 @@ const Reserve = ({ user }: Props) => {
     <div className="reserve-page">
       <UserMenu
         isSignedIn={Boolean(user)}
+        isAdmin={isAdmin}
         reservations={currentUserReservations}
         onSignOut={handleSignOut}
       />

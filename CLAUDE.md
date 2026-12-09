@@ -21,7 +21,7 @@ Because the backend lives elsewhere, **you can't verify DB-side behavior from th
   3. The user clicks "Accept invitation", which calls `verifyOtp({ token_hash, type: 'invite' })`, then fills in a name and password (`updateUser`, which stores the name in `full_name`/`name`/`preferred_name` metadata).
   4. The flag is cleared and the user goes to `/reserve`.
   - Existing users sign in with email and password (`signInWithPassword`).
-- **Reservation limit:** regular users may hold **at most 3 active (upcoming, not cancelled) reservations**. Admin users are exempt. The limit is enforced **in Supabase** (DB/RLS/trigger), not in the frontend. `handleCreateReservation` just shows the insert's `error.message`. Keep enforcement server-side. A client-side check is fine as UX, but never as the only guard. A user is an admin when **`public.profiles.is_admin`** (boolean) is `true`. That column isn't in this repo's migrations, and the `Profile` type in `src/types` has no `isAdmin` field yet, so add one if frontend code needs it. `Profile.isEventOrganizer` is unrelated to admin status.
+- **Reservation limit:** regular users may hold **at most 3 active (upcoming, not cancelled) reservations**. Admin users are exempt. The limit is enforced **in Supabase** (DB/RLS/trigger), not in the frontend. `handleCreateReservation` just shows the insert's `error.message`. Keep enforcement server-side. A client-side check is fine as UX, but never as the only guard. A user is an admin when **`public.profiles.is_admin`** (boolean) is `true`. The frontend reads it (with `is_active`) into `CurrentProfile` via `useCurrentProfile`; that is UX only, the admin RPCs and Edge Function check it server-side (`supabase/migrations/202612090001_admin_tools.sql`). `event_organizer` is unrelated to admin status.
 - **Reservations** (`public.reservations`): `user_id`, `table_id` → `game_tables`, `reservation_date` (YYYY-MM-DD), `start_time` (HH:mm:ss), `play_time` (hours, 1–5), `status` (`'confirmed'` | `'cancelled'` | null), `created_by_name`, `created_by_email`.
   - Cancelling is a soft delete (`status = 'cancelled'`), allowed only for the owner by RLS policy. Reads filter `status.is.null,status.neq.cancelled`.
   - Bookable hours are 06:00–23:00 (`hourOptionValues`). Past days and past start times are blocked on the client.
@@ -31,13 +31,17 @@ Because the backend lives elsewhere, **you can't verify DB-side behavior from th
 
 ```
 src/
-  App.tsx                      Session bootstrap (Supabase auth subscription) + routes (/login, /reserve, / → /reserve)
+  App.tsx                      Session bootstrap (Supabase auth subscription), current profile + routes (/login, /reserve, /admin, / → /reserve)
   lib/supabase.ts              Supabase client + invite-link detection (runs at import time)
   services/reservations.ts     All Supabase queries / Edge Function calls for booking
+  services/profiles.ts         Own profile, admin RPCs (list users, set active), invite-users call
+  hooks/useCurrentProfile.ts   Loads the signed-in user's CurrentProfile (isAdmin, isActive)
   hooks/useReservations.ts     Loads tables + active reservations, maps rows → calendar events
   hooks/useFeedbackModal.ts    State for the shared InfoModal feedback dialog
   pages/Reserve.tsx            Main screen: calendar + create/cancel handlers (receives `user` from App)
   pages/Login.tsx              Sign-in and invite acceptance/registration
+  pages/Admin.tsx              Admin-only: invite users + users table with active toggle
+  components/admin/            InviteUsersForm, UsersTable
   components/booking/          CalendarToolbar, ScheduleModal (create), NotificationModal (view/cancel)
   components/auth/             UserMenu (header), MyReservationsDialog, InviteRedirectToLogin
   components/common/InfoModal.tsx  Shared feedback dialog

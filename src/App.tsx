@@ -8,12 +8,16 @@ import { hasStoredInviteLink, supabase } from './lib/supabase';
 import { theme } from './styles/theme';
 import Reserve from './pages/Reserve'
 import Login from './pages/Login'
+import Admin from './pages/Admin'
+import { useCurrentProfile } from './hooks/useCurrentProfile';
 import InviteRedirectToLogin from './components/auth/InviteRedirectToLogin';
 
 const App = () => {
   const [isInviteFlow, setIsInviteFlow] = useState(hasStoredInviteLink);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const currentUserId = session?.user.id ?? null;
+  const { profile, loading: profileLoading } = useCurrentProfile(currentUserId);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -30,13 +34,21 @@ const App = () => {
 
   const handleInviteCompleted = () => setIsInviteFlow(false);
 
-  if (loading) {
-    return (
-      <Box display="flex" justifyContent="center" alignItems="center" minHeight="100vh">
-        <CircularProgress />
-      </Box>
-    );
-  }
+  const spinner = (
+    <Box display="flex" justifyContent="center" alignItems="center" minHeight="100vh">
+      <CircularProgress />
+    </Box>
+  );
+
+  if (loading) return spinner;
+
+  // Client-side gate is UX only: the admin RPCs and the invite function check `profiles.is_admin` themselves.
+  const renderAdminRoute = () => {
+    if (isInviteFlow) return <InviteRedirectToLogin />;
+    if (profileLoading) return spinner;
+    if (currentUserId && profile?.isAdmin) return <Admin currentUserId={currentUserId} />;
+    return <Navigate to="/reserve" replace />;
+  };
 
   return (
     <ThemeProvider theme={theme}>
@@ -51,8 +63,9 @@ const App = () => {
           />
           <Route
             path="/reserve"
-            element={isInviteFlow ? <InviteRedirectToLogin /> : <Reserve user={session?.user ?? null} />}
+            element={isInviteFlow ? <InviteRedirectToLogin /> : <Reserve user={session?.user ?? null} profile={profile} />}
           />
+          <Route path="/admin" element={renderAdminRoute()} />
           <Route
             path="/"
             element={isInviteFlow ? <InviteRedirectToLogin /> : <Navigate to="/reserve" replace />}
