@@ -14,7 +14,7 @@ Because the backend lives elsewhere, **you can't verify DB-side behavior from th
 
 ## Domain rules
 
-- **Invite-only access.** There is no public sign-up. An admin calls `invite-users`. The caller must be signed in and have an email listed in the `INVITE_ALLOWED_EMAILS` function secret, and the function uses the service-role key.
+- **Invite-only access.** There is no public sign-up. An admin calls `invite-users` (from the `/admin` page). The caller must be signed in with `public.profiles.is_admin = true`; the function checks that with the service-role key.
 - **Invite flow** (`src/lib/supabase.ts`, `src/pages/Login.tsx`, `src/App.tsx`):
   1. The invite link arrives with `?token_hash=…` (or a `#type=invite` hash). `supabase.ts` detects this at module load and sets the `medhammer.invite-link` flag in `sessionStorage`.
   2. While that flag is set, `App` sends `/` and `/reserve` to `/login`.
