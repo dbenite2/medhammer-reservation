@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Alert, Box, Button, Container, Snackbar, Stack, Typography } from "@mui/material";
+import { green } from "@mui/material/colors";
 import type { AdminUser } from "../types";
 import { useTranslate } from "../i18n/useTranslate";
 import { useFeedbackModal } from "../hooks/useFeedbackModal";
@@ -123,7 +124,7 @@ const Admin = ({ currentUserId }: Props) => {
         onClose={closeStatusToast}
         anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
       >
-        <Alert severity="success" variant="filled" onClose={closeStatusToast} sx={{ width: "100%" }}>
+        <Alert severity="success" variant="filled" onClose={closeStatusToast} sx={{ width: "100%", bgcolor: green[700] }}>
           {statusToast.message}
         </Alert>
       </Snackbar>
