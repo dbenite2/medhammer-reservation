@@ -20,7 +20,6 @@ export const translations = {
             preferredNameLabel: "Nombre",
             emailLabel: "Correo electrónico",
             passwordLabel: "Contraseña",
-            processing: "Procesando...",
             signInAction: "Iniciar sesión",
             inviteCompleteAction: "Completar registro",
             inviteCompleteSuccess: "¡Registro completado!",
@@ -67,7 +66,7 @@ export const translations = {
                 playTimeLabel: "Tiempo de juego",
                 gameTableLabel: "Mesa de juego",
                 confirmButton: "Confirmar reserva",
-                creatingButton: "Creando reserva...",
+                cancelButton: "Cancelar",
             },
             notification: {
                 title: "Reserva confirmada",
@@ -80,7 +79,6 @@ export const translations = {
                 ownerLabel: "Creada por",
                 closeButton: "Cerrar",
                 cancelButton: "Cancelar reserva",
-                cancelingButton: "Cancelando...",
             },
             alerts: {
                 notLoggedIn: "No has iniciado sesión.",

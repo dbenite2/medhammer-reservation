@@ -1,14 +1,17 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { TranslationProvider } from './i18n/useTranslate.tsx'
 import './index.css'
-import './styles/designTokesn.css'
+import './styles/designTokens.css'
 import App from './App.tsx'
 
-createRoot(document.getElementById('root')!).render(
+const rootElement = document.getElementById('root');
+
+if (!rootElement) {
+  throw new Error('Root element #root not found in index.html');
+}
+
+createRoot(rootElement).render(
   <StrictMode>
-    <TranslationProvider locale="es">
-      <App />
-    </TranslationProvider>
+    <App />
   </StrictMode>,
 )
