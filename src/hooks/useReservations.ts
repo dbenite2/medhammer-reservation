@@ -4,7 +4,6 @@ import { fetchActiveReservations, fetchGameTables } from "../services/reservatio
 import type { GameTable, ReservationRow } from "../types";
 import { mapReservationToEvent } from "../utils/functions";
 
-/** Loads the game tables and active reservations, and exposes a way to reload reservations. */
 export const useReservations = () => {
     const translate = useTranslate();
     const [tables, setTables] = useState<GameTable[]>([]);

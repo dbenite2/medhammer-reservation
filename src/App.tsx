@@ -15,7 +15,6 @@ const App = () => {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Subscribing to Supabase auth is a genuine external-system sync, so it belongs in an effect.
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);

@@ -1,9 +1,6 @@
 import { supabase } from "../lib/supabase";
 import type { NewReservation } from "../types";
 
-// Thin wrappers around the Supabase calls the booking flow makes. RLS, the per-user reservation
-// limit and the confirmation e-mail all live in Supabase — see CLAUDE.md.
-
 export const fetchGameTables = () => {
     return supabase
         .from("game_tables")
