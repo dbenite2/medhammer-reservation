@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { useNavigate } from 'react-router-dom';
-import { Box, Button, CircularProgress, Paper, TextField, Typography } from '@mui/material';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import { Box, Button, CircularProgress, Link, TextField } from '@mui/material';
 import { clearStoredInviteLink, getPendingInviteToken, hasStoredInviteLink, supabase } from '../lib/supabase';
 import { useTranslate } from '../i18n/useTranslate';
 import { useFeedbackModal } from '../hooks/useFeedbackModal';
 import { getUserPreferredName } from '../utils/functions';
 import InfoModal from '../components/common/InfoModal';
+import AuthCard from '../components/auth/AuthCard';
 
 interface Props {
   onInviteCompleted?: () => void;
@@ -218,21 +219,22 @@ const Login = ({ onInviteCompleted }: Props) => {
         >
           {translate(submitLabelKey)}
         </Button>
+        {!isInviteRegistration && (
+          <Box sx={{ textAlign: 'center' }}>
+            <Link component={RouterLink} to="/forgot-password" variant="body2">
+              {translate("auth.forgotPasswordLink")}
+            </Link>
+          </Box>
+        )}
       </form>
     );
   };
 
   return (
-    <Box sx={{ display: 'flex', justifyContent: 'center', mt: 10, px: 2 }}>
-      <Paper elevation={3} sx={{ p: 4, width: '100%', maxWidth: 400 }}>
-        <Typography variant="h5" component="h1" align="center" gutterBottom fontWeight="bold">
-          {translate(titleKey)}
-        </Typography>
-        <Typography variant="body2" align="center" color="text.secondary" sx={{ mb: 2 }}>
-          {translate(hintKey)}
-        </Typography>
+    <>
+      <AuthCard title={translate(titleKey)} hint={translate(hintKey)}>
         {renderContent()}
-      </Paper>
+      </AuthCard>
       <InfoModal
         open={feedbackModal.open}
         severity={feedbackModal.severity}
@@ -240,7 +242,7 @@ const Login = ({ onInviteCompleted }: Props) => {
         message={feedbackModal.message}
         handleClose={handleFeedbackModalClose}
       />
-    </Box>
+    </>
   );
 };
 

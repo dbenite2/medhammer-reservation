@@ -9,6 +9,8 @@ import { theme } from './styles/theme';
 import Reserve from './pages/Reserve'
 import Login from './pages/Login'
 import Admin from './pages/Admin'
+import ForgotPassword from './pages/ForgotPassword'
+import ResetPassword from './pages/ResetPassword'
 import { useCurrentProfile } from './hooks/useCurrentProfile';
 import InviteRedirectToLogin from './components/auth/InviteRedirectToLogin';
 
@@ -50,6 +52,12 @@ const App = () => {
     return <Navigate to="/reserve" replace />;
   };
 
+  const renderForgotPasswordRoute = () => {
+    if (isInviteFlow) return <InviteRedirectToLogin />;
+    if (session) return <Navigate to="/reserve" replace />;
+    return <ForgotPassword />;
+  };
+
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
@@ -66,6 +74,14 @@ const App = () => {
             element={isInviteFlow ? <InviteRedirectToLogin /> : <Reserve user={session?.user ?? null} profile={profile} />}
           />
           <Route path="/admin" element={renderAdminRoute()} />
+          <Route
+            path="/forgot-password"
+            element={renderForgotPasswordRoute()}
+          />
+          <Route
+            path="/reset-password"
+            element={isInviteFlow ? <InviteRedirectToLogin /> : <ResetPassword />}
+          />
           <Route
             path="/"
             element={isInviteFlow ? <InviteRedirectToLogin /> : <Navigate to="/reserve" replace />}

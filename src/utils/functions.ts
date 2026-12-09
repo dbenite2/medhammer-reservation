@@ -1,11 +1,12 @@
 import dayjs from "dayjs";
-import type { User } from "@supabase/supabase-js";
+import type { AuthError, User } from "@supabase/supabase-js";
 import type { Translate } from "../i18n/translate";
 import type { AdminUser, CalendarReservationEvent, CurrentProfile, InviteResult, ProfileRow, ReservationRow } from "../types";
 import {
     defaultHourValue,
     hourOptionValues,
     lastBookableEndHour,
+    minPasswordLength,
     playTimeOptionValues,
     reservationColorVariantCount,
     tableLabels,
@@ -162,4 +163,27 @@ const getRoleRank = (user: AdminUser) => {
 /** Admins first, then event organizers, then everyone else; `sort` is stable, so each group keeps its input order. */
 export const sortUsersByRole = (users: AdminUser[]) => {
     return [...users].sort((first, second) => getRoleRank(first) - getRoleRank(second));
+};
+
+/**
+ * Whether the landing URL is an invite link: `#type=invite` (implicit flow) or `?token_hash=…`.
+ * A `token_hash` with no `type` still counts, because older invite emails omit it; only recovery links are excluded.
+ */
+export const isInviteLink = (search: string, hash: string) => {
+    const hashParams = new URLSearchParams(hash.replace(/^#/, ""));
+    const queryParams = new URLSearchParams(search);
+
+    if (hashParams.get("type") === "invite") return true;
+    return Boolean(queryParams.get("token_hash")) && queryParams.get("type") !== "recovery";
+};
+
+/** Translation key for the first problem with a new password and its confirmation, or null when both are fine. */
+export const getPasswordError = (password: string, confirmation: string) => {
+    if (password.length < minPasswordLength) return "auth.reset.passwordTooShort";
+    if (password !== confirmation) return "auth.reset.passwordMismatch";
+    return null;
+};
+
+export const isRateLimitError = (error: AuthError) => {
+    return error.status === 429 || /rate limit/i.test(error.message);
 };

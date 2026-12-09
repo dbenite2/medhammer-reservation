@@ -34,6 +34,9 @@ export interface InviteResult {
     error?: string;
 }
 
+/** /reset-password: confirm the emailed link, then choose a password; `invalid` when the link was rejected. */
+export type ResetPasswordStep = "verify" | "password" | "invalid";
+
 export interface GameTable {
     id: string;
     table_number: number;

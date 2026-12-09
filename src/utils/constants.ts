@@ -63,6 +63,9 @@ export const reservationColorVariantCount = 4;
 
 export const INVITE_LINK_STORAGE_KEY = "medhammer.invite-link";
 
+/** Supabase Auth's default minimum password length. */
+export const minPasswordLength = 6;
+
 export const closedFeedbackModal: FeedbackModalState = {
     open: false,
     severity: "info",
