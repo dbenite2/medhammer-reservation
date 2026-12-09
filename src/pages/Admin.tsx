@@ -19,8 +19,9 @@ const Admin = ({ currentUserId }: Props) => {
   const [users, setUsers] = useState<AdminUser[] | null>(null);
   const [usersLoadFailed, setUsersLoadFailed] = useState(false);
   const [pendingUserIds, setPendingUserIds] = useState<string[]>([]);
-  // `open` is kept apart from `message` so the text stays put while the snackbar fades out.
-  const [statusToast, setStatusToast] = useState({ open: false, message: "" });
+  // `open` is kept apart from `message` so the text stays put while the snackbar fades out;
+  // `key` changes per toggle so a replaced message restarts the auto-hide timer.
+  const [statusToast, setStatusToast] = useState({ open: false, message: "", key: 0 });
 
   const loadUsers = async () => {
     const { data, error } = await fetchAdminUsers();
@@ -69,7 +70,11 @@ const Admin = ({ currentUserId }: Props) => {
 
     setUsers((current) => current?.map((row) => (row.id === user.id ? { ...row, is_active: active } : row)) ?? null);
     const toastKey = active ? "admin.users.activated" : "admin.users.deactivated";
-    setStatusToast({ open: true, message: translate(toastKey, { name: user.display_name ?? user.email }) });
+    setStatusToast((current) => ({
+      open: true,
+      message: translate(toastKey, { name: user.display_name ?? user.email }),
+      key: current.key + 1,
+    }));
   };
 
   const closeStatusToast = () => setStatusToast((current) => ({ ...current, open: false }));
@@ -112,6 +117,7 @@ const Admin = ({ currentUserId }: Props) => {
         handleClose={closeFeedback}
       />
       <Snackbar
+        key={statusToast.key}
         open={statusToast.open}
         autoHideDuration={4000}
         onClose={closeStatusToast}
