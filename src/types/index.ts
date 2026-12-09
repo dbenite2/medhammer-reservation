@@ -1,12 +1,41 @@
 import type { AlertColor } from "@mui/material/Alert";
 
-export interface Profile {
+/** Row shape returned by `profiles.select('id, is_admin, is_active, event_organizer')`. */
+export interface ProfileRow {
     id: string;
-    email: string;
-    isActive: boolean;
+    is_admin: boolean | null;
+    is_active: boolean | null;
+    event_organizer: boolean | null;
+}
+
+/** The signed-in user's permissions, parsed from their `ProfileRow`. UX only: Supabase enforces both. */
+export interface CurrentProfile {
     isAdmin: boolean;
+    isActive: boolean;
     isEventOrganizer: boolean;
 }
+
+/** Row shape returned by `rpc('admin_list_users')`. */
+export interface AdminUser {
+    id: string;
+    email: string;
+    display_name: string | null;
+    is_active: boolean;
+    is_admin: boolean;
+    event_organizer: boolean;
+    created_at: string;
+    last_sign_in_at: string | null;
+}
+
+/** One entry of the `invite-users` Edge Function's `results`. */
+export interface InviteResult {
+    email: string;
+    invited: boolean;
+    error?: string;
+}
+
+/** /reset-password: confirm the emailed link, then choose a password; `invalid` when the link was rejected. */
+export type ResetPasswordStep = "verify" | "password" | "invalid";
 
 export interface GameTable {
     id: string;
@@ -47,7 +76,8 @@ export interface NewReservation {
 export interface BookingFormValues {
     time: string;
     playTime: number;
-    tableId: string;
+    /** Regular users always hold 0 or 1 id; admins may select several tables. */
+    tableIds: string[];
 }
 
 export interface CalendarReservationEvent {

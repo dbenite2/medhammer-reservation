@@ -15,12 +15,12 @@ export const fetchActiveReservations = () => {
         .or("status.is.null,status.neq.cancelled");
 };
 
-export const createReservation = (reservation: NewReservation) => {
+/** One insert statement, so the rows are created all-or-nothing (e.g. one already-booked table fails them all). */
+export const createReservations = (reservations: NewReservation[]) => {
     return supabase
         .from("reservations")
-        .insert(reservation)
-        .select("id")
-        .single();
+        .insert(reservations)
+        .select("id");
 };
 
 /** Soft-cancels a reservation; the `user_id` filter mirrors the owner-only RLS policy. */

@@ -14,16 +14,23 @@ Because the backend lives elsewhere, **you can't verify DB-side behavior from th
 
 ## Domain rules
 
-- **Invite-only access.** There is no public sign-up. An admin calls `invite-users`. The caller must be signed in and have an email listed in the `INVITE_ALLOWED_EMAILS` function secret, and the function uses the service-role key.
+- **Invite-only access.** There is no public sign-up. An admin calls `invite-users` (from the `/admin` page). The caller must be signed in with `public.profiles.is_admin = true`; the function checks that with the service-role key.
 - **Invite flow** (`src/lib/supabase.ts`, `src/pages/Login.tsx`, `src/App.tsx`):
   1. The invite link arrives with `?token_hash=…` (or a `#type=invite` hash). `supabase.ts` detects this at module load and sets the `medhammer.invite-link` flag in `sessionStorage`.
   2. While that flag is set, `App` sends `/` and `/reserve` to `/login`.
   3. The user clicks "Accept invitation", which calls `verifyOtp({ token_hash, type: 'invite' })`, then fills in a name and password (`updateUser`, which stores the name in `full_name`/`name`/`preferred_name` metadata).
   4. The flag is cleared and the user goes to `/reserve`.
   - Existing users sign in with email and password (`signInWithPassword`).
-- **Reservation limit:** regular users may hold **at most 3 active (upcoming, not cancelled) reservations**. Admin users are exempt. The limit is enforced **in Supabase** (DB/RLS/trigger), not in the frontend. `handleCreateReservation` just shows the insert's `error.message`. Keep enforcement server-side. A client-side check is fine as UX, but never as the only guard. A user is an admin when **`public.profiles.is_admin`** (boolean) is `true`. That column isn't in this repo's migrations, and the `Profile` type in `src/types` has no `isAdmin` field yet, so add one if frontend code needs it. `Profile.isEventOrganizer` is unrelated to admin status.
-- **Reservations** (`public.reservations`): `user_id`, `table_id` → `game_tables`, `reservation_date` (YYYY-MM-DD), `start_time` (HH:mm:ss), `play_time` (hours, 1–5), `status` (`'confirmed'` | `'cancelled'` | null), `created_by_name`, `created_by_email`.
+- **Password recovery** (`src/pages/ForgotPassword.tsx`, `src/pages/ResetPassword.tsx`, `src/services/auth.ts`). Self-service; there is no admin reset button.
+  1. Login links to `/forgot-password`, which calls `resetPasswordForEmail`. It always shows the same "si el correo está registrado…" message so it never reveals which emails exist; only a rate-limit error gets its own message.
+  2. The email links to `/reset-password?token_hash=…&type=recovery`. **This needs a dashboard step:** Authentication → Email Templates → *Reset Password* must link to `{{ .SiteURL }}/reset-password?token_hash={{ .TokenHash }}&type=recovery`, and the Site URL must be the production domain.
+  3. Like invites, the token is verified only after the user clicks "Continuar" (`verifyOtp({ type: 'recovery' })`), so email scanners can't use up the one-time link. Then the user sets a new password (`updateUser`) and goes to `/reserve`. An invalid or expired link links back to `/forgot-password`.
+  - `isInviteLink` (`src/utils/functions.ts`) decides whether a landing URL is an invite. A `token_hash` with `type=recovery` is **not** an invite; one with no `type` still is (older invite emails).
+- **Reservation limit:** regular users may hold **at most 3 active (upcoming, not cancelled) reservations**. Admin users are exempt. The limit is enforced **in Supabase** (DB/RLS/trigger), not in the frontend. `handleCreateReservation` just shows the insert's `error.message`. Keep enforcement server-side. A client-side check is fine as UX, but never as the only guard. A user is an admin when **`public.profiles.is_admin`** (boolean) is `true`. The frontend reads it (with `is_active`) into `CurrentProfile` via `useCurrentProfile`; that is UX only, the admin RPCs and Edge Function check it server-side (`supabase/migrations/202612090001_admin_tools.sql`). `event_organizer` is unrelated to admin status.
+- **Reservations** (`public.reservations`): `user_id`, `table_id` → `game_tables`, `reservation_date` (YYYY-MM-DD), `start_time` (HH:mm:ss), `play_time` (hours: 1–5 for regular users; admins and event organizers pick an end time up to 24:00), `status` (`'confirmed'` | `'cancelled'` | null), `created_by_name`, `created_by_email`.
   - Cancelling is a soft delete (`status = 'cancelled'`), allowed only for the owner by RLS policy. Reads filter `status.is.null,status.neq.cancelled`.
+  - Admins and event organizers (`profiles.event_organizer`) can book several tables (or all of them) in one action: `createReservations` inserts one row per table in a single all-or-nothing statement, and one confirmation email is sent for the first row.
+  - Inactive users (`profiles.is_active = false`) can't book; a trigger rejects the insert and the calendar warns before opening the dialog.
   - Bookable hours are 06:00–23:00 (`hourOptionValues`). Past days and past start times are blocked on the client.
 - **Tables** (`public.game_tables`, sorted by `table_number`). Display names are hardcoded in `tableLabels` in `src/utils/constants.ts`. `getTableDisplayName` (`src/utils/functions.ts`) tries a 1-based lookup first (`table_number - 1`), then falls back to the direct key. Keep that mapping in mind when renaming or adding tables.
 
@@ -31,15 +38,22 @@ Because the backend lives elsewhere, **you can't verify DB-side behavior from th
 
 ```
 src/
-  App.tsx                      Session bootstrap (Supabase auth subscription) + routes (/login, /reserve, / → /reserve)
-  lib/supabase.ts              Supabase client + invite-link detection (runs at import time)
+  App.tsx                      Session bootstrap (Supabase auth subscription), current profile + routes (/login, /forgot-password, /reset-password, /reserve, /admin, / → /reserve)
+  lib/supabase.ts              Supabase client + invite-link detection (runs at import time), pending recovery token
   services/reservations.ts     All Supabase queries / Edge Function calls for booking
+  services/auth.ts             Password recovery: reset email, recovery-token verify, password update
+  services/profiles.ts         Own profile, admin RPCs (list users, set active), invite-users call
+  hooks/useCurrentProfile.ts   Loads the signed-in user's CurrentProfile (isAdmin, isActive)
   hooks/useReservations.ts     Loads tables + active reservations, maps rows → calendar events
   hooks/useFeedbackModal.ts    State for the shared InfoModal feedback dialog
   pages/Reserve.tsx            Main screen: calendar + create/cancel handlers (receives `user` from App)
   pages/Login.tsx              Sign-in and invite acceptance/registration
+  pages/ForgotPassword.tsx     Request a password-reset email
+  pages/ResetPassword.tsx      Verify the recovery link, then set a new password
+  pages/Admin.tsx              Admin-only: invite users + users table with active toggle
+  components/admin/            InviteUsersForm, UsersTable
   components/booking/          CalendarToolbar, ScheduleModal (create), NotificationModal (view/cancel)
-  components/auth/             UserMenu (header), MyReservationsDialog, InviteRedirectToLogin
+  components/auth/             UserMenu (header), MyReservationsDialog, InviteRedirectToLogin, AuthCard (centered card for the auth pages)
   components/common/InfoModal.tsx  Shared feedback dialog
   i18n/                        translations.ts (es only), translate.ts (resolver), useTranslate hook
   types/index.ts               Domain + Supabase row types

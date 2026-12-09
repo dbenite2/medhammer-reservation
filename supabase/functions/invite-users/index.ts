@@ -34,10 +34,6 @@ Deno.serve(async (req) => {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const allowedEmails = (Deno.env.get("INVITE_ALLOWED_EMAILS") ?? "")
-    .split(",")
-    .map(normalizeEmail)
-    .filter(Boolean);
 
   if (!supabaseUrl || !serviceRoleKey) {
     return jsonResponse({ error: "Missing Supabase function secrets" }, 500);
@@ -52,9 +48,19 @@ Deno.serve(async (req) => {
 
   const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
   const { data: userData, error: userError } = await supabaseAdmin.auth.getUser(token);
-  const callerEmail = userData.user?.email ? normalizeEmail(userData.user.email) : "";
+  const callerId = userData.user?.id;
 
-  if (userError || !callerEmail || !allowedEmails.includes(callerEmail)) {
+  if (userError || !callerId) {
+    return jsonResponse({ error: "Not allowed to send invitations" }, 403);
+  }
+
+  const { data: callerProfile, error: profileError } = await supabaseAdmin
+    .from("profiles")
+    .select("is_admin")
+    .eq("id", callerId)
+    .maybeSingle();
+
+  if (profileError || callerProfile?.is_admin !== true) {
     return jsonResponse({ error: "Not allowed to send invitations" }, 403);
   }
 

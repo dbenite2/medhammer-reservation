@@ -32,8 +32,20 @@ export const defaultPlayTimeValue = 1;
 export const defaultBookingForm: BookingFormValues = {
     time: defaultHourValue,
     playTime: defaultPlayTimeValue,
-    tableId: "",
+    tableIds: [],
 };
+
+/** Bookings may run up to midnight (24:00) but never into the next day. */
+export const lastBookableEndHour = 24;
+
+/** Sentinel value of the "all tables" item in the admin's multi-select. */
+export const allTablesOptionValue = "__all_tables__";
+
+/** Keys for the loading placeholder rows of the admin users table. */
+export const adminUsersSkeletonRowKeys = ["skeleton-1", "skeleton-2", "skeleton-3"] as const;
+
+/** Rows per page of the admin users table; the full list is paged on the client. */
+export const adminUsersPageSize = 50;
 
 export const calendarLocalizer = dayjsLocalizer(dayjs);
 
@@ -50,6 +62,9 @@ export const feedbackTitleKeys: Record<AlertColor, string> = {
 export const reservationColorVariantCount = 4;
 
 export const INVITE_LINK_STORAGE_KEY = "medhammer.invite-link";
+
+/** Supabase Auth's default minimum password length. */
+export const minPasswordLength = 6;
 
 export const closedFeedbackModal: FeedbackModalState = {
     open: false,

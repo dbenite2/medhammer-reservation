@@ -1,8 +1,16 @@
 import dayjs from "dayjs";
-import type { User } from "@supabase/supabase-js";
+import type { AuthError, User } from "@supabase/supabase-js";
 import type { Translate } from "../i18n/translate";
-import type { CalendarReservationEvent, ReservationRow } from "../types";
-import { defaultHourValue, hourOptionValues, reservationColorVariantCount, tableLabels } from "./constants";
+import type { AdminUser, CalendarReservationEvent, CurrentProfile, InviteResult, ProfileRow, ReservationRow } from "../types";
+import {
+    defaultHourValue,
+    hourOptionValues,
+    lastBookableEndHour,
+    minPasswordLength,
+    playTimeOptionValues,
+    reservationColorVariantCount,
+    tableLabels,
+} from "./constants";
 
 export const getReservationStart = (date: Date, time: string) => {
     return dayjs(`${dayjs(date).format("YYYY-MM-DD")}T${time}`);
@@ -89,4 +97,93 @@ export const getUserPreferredName = (user: User) => {
 
 export const getUserDisplayName = (user: User, fallback: string) => {
     return getUserPreferredName(user) || user.email?.split("@")[0] || fallback;
+};
+
+/** A missing row or null columns fall back to the database defaults (`is_admin` and `event_organizer` false, `is_active` true). */
+export const parseCurrentProfile = (row: ProfileRow | null): CurrentProfile => ({
+    isAdmin: row?.is_admin === true,
+    isActive: row?.is_active !== false,
+    isEventOrganizer: row?.event_organizer === true,
+});
+
+/** Longest booking in hours from `time` ("HH:mm"): bulk bookers may book until midnight, regular users up to 5 h. */
+export const getMaxPlayTime = (time: string, canBulkBook: boolean) => {
+    if (!canBulkBook) return playTimeOptionValues[playTimeOptionValues.length - 1];
+    return lastBookableEndHour - Number(time.slice(0, 2));
+};
+
+/** Bulk-booking "end time" choices for a start `time`: one per hour from start + 1 h to 24:00. */
+export const getEndHourOptions = (time: string) => {
+    return Array.from({ length: getMaxPlayTime(time, true) }, (_, index) => {
+        const playTime = index + 1;
+        const endHour = `${String(Number(time.slice(0, 2)) + playTime).padStart(2, "0")}:00`;
+        return { playTime, endHour };
+    });
+};
+
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export const isValidEmail = (email: string) => emailPattern.test(email);
+
+/** Splits pasted text on commas, semicolons, spaces and new lines; trims, lowercases and dedupes. */
+export const parseEmailList = (text: string) => {
+    const emails = text
+        .split(/[\s,;]+/)
+        .map((email) => email.trim().toLowerCase())
+        .filter(Boolean);
+
+    return [...new Set(emails)];
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> => {
+    return typeof value === "object" && value !== null;
+};
+
+/** Parses the `invite-users` response body (`{ results: [...] }`), dropping malformed entries. */
+export const parseInviteResults = (body: unknown): InviteResult[] => {
+    if (!isRecord(body) || !Array.isArray(body.results)) return [];
+
+    return body.results.flatMap((entry: unknown) => {
+        if (!isRecord(entry) || typeof entry.email !== "string") return [];
+        return [{
+            email: entry.email,
+            invited: entry.invited === true,
+            error: typeof entry.error === "string" ? entry.error : undefined,
+        }];
+    });
+};
+
+/** 0 = admin (even when also an organizer), 1 = event organizer, 2 = everyone else. */
+const getRoleRank = (user: AdminUser) => {
+    if (user.is_admin) return 0;
+    if (user.event_organizer) return 1;
+    return 2;
+};
+
+/** Admins first, then event organizers, then everyone else; `sort` is stable, so each group keeps its input order. */
+export const sortUsersByRole = (users: AdminUser[]) => {
+    return [...users].sort((first, second) => getRoleRank(first) - getRoleRank(second));
+};
+
+/**
+ * Whether the landing URL is an invite link: `#type=invite` (implicit flow) or `?token_hash=…`.
+ * A `token_hash` with no `type` still counts, because older invite emails omit it; only recovery links are excluded.
+ */
+export const isInviteLink = (search: string, hash: string) => {
+    const hashParams = new URLSearchParams(hash.replace(/^#/, ""));
+    const queryParams = new URLSearchParams(search);
+
+    if (hashParams.get("type") === "invite") return true;
+    return Boolean(queryParams.get("token_hash")) && queryParams.get("type") !== "recovery";
+};
+
+/** Translation key for the first problem with a new password and its confirmation, or null when both are fine. */
+export const getPasswordError = (password: string, confirmation: string) => {
+    if (password.length < minPasswordLength) return "auth.reset.passwordTooShort";
+    if (password !== confirmation) return "auth.reset.passwordMismatch";
+    return null;
+};
+
+export const isRateLimitError = (error: AuthError) => {
+    return error.status === 429 || /rate limit/i.test(error.message);
 };
