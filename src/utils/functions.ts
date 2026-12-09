@@ -1,7 +1,7 @@
 import dayjs from "dayjs";
 import type { User } from "@supabase/supabase-js";
 import type { Translate } from "../i18n/translate";
-import type { CalendarReservationEvent, CurrentProfile, InviteResult, ProfileRow, ReservationRow } from "../types";
+import type { AdminUser, CalendarReservationEvent, CurrentProfile, InviteResult, ProfileRow, ReservationRow } from "../types";
 import {
     defaultHourValue,
     hourOptionValues,
@@ -150,4 +150,16 @@ export const parseInviteResults = (body: unknown): InviteResult[] => {
             error: typeof entry.error === "string" ? entry.error : undefined,
         }];
     });
+};
+
+/** 0 = admin (even when also an organizer), 1 = event organizer, 2 = everyone else. */
+const getRoleRank = (user: AdminUser) => {
+    if (user.is_admin) return 0;
+    if (user.event_organizer) return 1;
+    return 2;
+};
+
+/** Admins first, then event organizers, then everyone else; `sort` is stable, so each group keeps its input order. */
+export const sortUsersByRole = (users: AdminUser[]) => {
+    return [...users].sort((first, second) => getRoleRank(first) - getRoleRank(second));
 };

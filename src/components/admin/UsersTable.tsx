@@ -4,6 +4,7 @@ import dayjs from "dayjs";
 import type { AdminUser } from "../../types";
 import { useTranslate } from "../../i18n/useTranslate";
 import { adminUsersPageSize, adminUsersSkeletonRowKeys } from "../../utils/constants";
+import { sortUsersByRole } from "../../utils/functions";
 
 interface Props {
   /** `null` while the list is loading. */
@@ -25,7 +26,7 @@ const UsersTable = ({ users, currentUserId, pendingUserIds, onToggleActive }: Pr
   const lastPage = Math.max(0, Math.ceil(userCount / adminUsersPageSize) - 1);
   const page = Math.min(requestedPage, lastPage);
   const pageStart = page * adminUsersPageSize;
-  const pageUsers = users?.slice(pageStart, pageStart + adminUsersPageSize) ?? [];
+  const pageUsers = users ? sortUsersByRole(users).slice(pageStart, pageStart + adminUsersPageSize) : [];
 
   const renderSkeletonRows = () => adminUsersSkeletonRowKeys.map((key) => (
     <TableRow key={key}>
