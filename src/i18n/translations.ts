@@ -62,6 +62,13 @@ export const translations = {
                 setActiveFailed: "No se pudo cambiar el estado del usuario.",
                 activated: "Usuario activado: {{name}}",
                 deactivated: "Usuario desactivado: {{name}}",
+                pagination: {
+                    displayedRows: "{{from}}–{{to}} de {{count}}",
+                    firstPage: "Primera página",
+                    previousPage: "Página anterior",
+                    nextPage: "Página siguiente",
+                    lastPage: "Última página",
+                },
             },
             invite: {
                 title: "Enviar invitaciones",

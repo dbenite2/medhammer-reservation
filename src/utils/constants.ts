@@ -44,6 +44,9 @@ export const allTablesOptionValue = "__all_tables__";
 /** Keys for the loading placeholder rows of the admin users table. */
 export const adminUsersSkeletonRowKeys = ["skeleton-1", "skeleton-2", "skeleton-3"] as const;
 
+/** Rows per page of the admin users table; the full list is paged on the client. */
+export const adminUsersPageSize = 50;
+
 export const calendarLocalizer = dayjsLocalizer(dayjs);
 
 export const calendarViews: View[] = ["month", "week", "day"];

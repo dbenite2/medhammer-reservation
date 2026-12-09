@@ -1,8 +1,9 @@
-import { Chip, Paper, Skeleton, Stack, Switch, Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from "@mui/material";
+import { useState } from "react";
+import { Chip, Paper, Skeleton, Stack, Switch, Table, TableBody, TableCell, TableContainer, TableFooter, TableHead, TablePagination, TableRow } from "@mui/material";
 import dayjs from "dayjs";
 import type { AdminUser } from "../../types";
 import { useTranslate } from "../../i18n/useTranslate";
-import { adminUsersSkeletonRowKeys } from "../../utils/constants";
+import { adminUsersPageSize, adminUsersSkeletonRowKeys } from "../../utils/constants";
 
 interface Props {
   /** `null` while the list is loading. */
@@ -17,6 +18,14 @@ const columnCount = 5;
 const UsersTable = ({ users, currentUserId, pendingUserIds, onToggleActive }: Props) => {
   const translate = useTranslate();
   const lastSignInFormat = translate("admin.users.lastSignInFormat");
+  const [requestedPage, setRequestedPage] = useState(0);
+
+  const userCount = users?.length ?? 0;
+  // When the list shrinks (e.g. a reload), fall back to the last page that still exists.
+  const lastPage = Math.max(0, Math.ceil(userCount / adminUsersPageSize) - 1);
+  const page = Math.min(requestedPage, lastPage);
+  const pageStart = page * adminUsersPageSize;
+  const pageUsers = users?.slice(pageStart, pageStart + adminUsersPageSize) ?? [];
 
   const renderSkeletonRows = () => adminUsersSkeletonRowKeys.map((key) => (
     <TableRow key={key}>
@@ -65,7 +74,27 @@ const UsersTable = ({ users, currentUserId, pendingUserIds, onToggleActive }: Pr
         </TableRow>
       );
     }
-    return users.map(renderUserRow);
+    return pageUsers.map(renderUserRow);
+  };
+
+  const renderFooter = () => {
+    if (!userCount) return null;
+    return (
+      <TableFooter>
+        <TableRow>
+          <TablePagination
+            colSpan={columnCount}
+            count={userCount}
+            page={page}
+            rowsPerPage={adminUsersPageSize}
+            rowsPerPageOptions={[]}
+            onPageChange={(_, nextPage) => setRequestedPage(nextPage)}
+            labelDisplayedRows={({ from, to, count }) => translate("admin.users.pagination.displayedRows", { from, to, count })}
+            getItemAriaLabel={(type) => translate(`admin.users.pagination.${type}Page`)}
+          />
+        </TableRow>
+      </TableFooter>
+    );
   };
 
   return (
@@ -83,6 +112,7 @@ const UsersTable = ({ users, currentUserId, pendingUserIds, onToggleActive }: Pr
         <TableBody>
           {renderBody()}
         </TableBody>
+        {renderFooter()}
       </Table>
     </TableContainer>
   );
