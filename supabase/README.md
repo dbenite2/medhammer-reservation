@@ -1,13 +1,5 @@
 # Supabase Setup
 
-## Google Sign In
-
-1. In Supabase, open Authentication > Providers > Google.
-2. Enable Google and add the Google OAuth client ID and secret.
-3. Add your app URL to the redirect allow list. For local development, include:
-   `http://localhost:5173/**`
-4. In Google Cloud Console, add the Supabase callback URL shown in the Supabase Google provider settings.
-
 ## Tester Invitations
 
 Invitations require a service-role key, so they run through the `invite-users` Edge Function instead of the browser.
