@@ -1,0 +1,79 @@
+# CLAUDE.md
+
+Medhammer Reservation: a table-booking web app for a local tabletop gaming club. Members get an emailed invitation, accept it, choose a display name and password, then reserve game tables on a calendar. The UI is in Spanish.
+
+## Architecture at a glance
+
+- **Frontend (this repo):** React 19, TypeScript (strict), Vite 7 with the React Compiler (babel plugin), MUI 7, `react-big-calendar` with a dayjs localizer, React Router 7. It is a client-rendered SPA deployed to Vercel (`vercel.json` rewrites every route to `index.html`). `public/.htaccess` supports Apache/Hostinger hosting.
+- **Backend: Supabase, mostly not in this repo.** Auth, Postgres tables, RLS policies, triggers and most Edge Functions are created and migrated directly in the Supabase dashboard. `supabase/` has only a partial snapshot:
+  - `supabase/migrations/202605150001_reservation_owner_and_cancel.sql`: one migration (owner columns and the cancel RLS policy). It is **not** the full schema.
+  - `supabase/functions/invite-users/`: the invite Edge Function (Deno).
+- **Email: Resend**, called from Supabase. Reservation confirmation emails go through the `send-reservation-email` Edge Function, which is **not** in this repo. Invitation emails are sent by Supabase Auth (`inviteUserByEmail`).
+
+Because the backend lives elsewhere, **you can't verify DB-side behavior from this repo.** When a change depends on the schema, RLS, triggers or an Edge Function, say so. Write the SQL or function code the user needs to apply in Supabase, and don't assume it already exists.
+
+## Domain rules
+
+- **Invite-only access.** There is no public sign-up. An admin calls `invite-users`. The caller must be signed in and have an email listed in the `INVITE_ALLOWED_EMAILS` function secret, and the function uses the service-role key.
+- **Invite flow** (`src/lib/supabase.ts`, `src/pages/Login.tsx`, `src/App.tsx`):
+  1. The invite link arrives with `?token_hash=…` (or a `#type=invite` hash). `supabase.ts` detects this at module load and sets the `medhammer.invite-link` flag in `sessionStorage`.
+  2. While that flag is set, `App` sends `/` and `/reserve` to `/login`.
+  3. The user clicks "Accept invitation", which calls `verifyOtp({ token_hash, type: 'invite' })`, then fills in a name and password (`updateUser`, which stores the name in `full_name`/`name`/`preferred_name` metadata).
+  4. The flag is cleared and the user goes to `/reserve`.
+  - Existing users sign in with email and password (`signInWithPassword`).
+- **Reservation limit:** regular users may hold **at most 3 active (upcoming, not cancelled) reservations**. Admin users are exempt. The limit is enforced **in Supabase** (DB/RLS/trigger), not in the frontend. `handleCreateReservation` just shows the insert's `error.message`. Keep enforcement server-side. A client-side check is fine as UX, but never as the only guard. A user is an admin when **`public.profiles.is_admin`** (boolean) is `true`. That column isn't in this repo's migrations, and the `Profile` type in `src/types` has no `isAdmin` field yet, so add one if frontend code needs it. `Profile.isEventOrganizer` is unrelated to admin status.
+- **Reservations** (`public.reservations`): `user_id`, `table_id` → `game_tables`, `reservation_date` (YYYY-MM-DD), `start_time` (HH:mm:ss), `play_time` (hours, 1–5), `status` (`'confirmed'` | `'cancelled'` | null), `created_by_name`, `created_by_email`.
+  - Cancelling is a soft delete (`status = 'cancelled'`), allowed only for the owner by RLS policy. Reads filter `status.is.null,status.neq.cancelled`.
+  - Bookable hours are 06:00–23:00 (`hourOptionValues`). Past days and past start times are blocked on the client.
+- **Tables** (`public.game_tables`, sorted by `table_number`). Display names are hardcoded in `tableLabels` in `src/utils/Constants.ts`. `getTableDisplayName` tries a 1-based lookup first (`table_number - 1`), then falls back to the direct key. Keep that mapping in mind when renaming or adding tables.
+
+## Code map
+
+```
+src/
+  App.tsx                  MUI theme, session bootstrap, routes (/login, /reserve, / → /reserve)
+  lib/supabase.ts          Supabase client + invite-link detection (runs at import time)
+  pages/Reserve.tsx        Main screen: calendar, data fetching, create/cancel logic (most business logic is here)
+  pages/Login.tsx          Sign-in and invite acceptance/registration
+  components/booking/      ScheduleModal (create), NotificationModal (view/cancel)
+  components/auth/UserMenu.tsx   Header menu + "my reservations"
+  components/common/InfoModal.tsx  Shared feedback dialog
+  i18n/                    translations.ts (es only) + useTranslate hook
+  utils/Constants.ts       Hours, play-time options, date helpers, table labels
+  styles/designTokesn.css  CSS color tokens (filename typo is real; don't "fix" without updating the import in main.tsx)
+```
+
+Empty placeholder files that aren't wired in anywhere: `pages/Admin.tsx`, `schemas/*.ts`, `components/auth/LoginForm.tsx`, `components/booking/{CalendarPicker,TableList,TimeSlots}.tsx`. `pages/Reserve.css.orig` and `pages/Reserve.module.css` are leftovers. The live stylesheet is `Reserve.css`.
+
+## Conventions
+
+- **All user-facing strings go through `useTranslate()`**, with keys in `src/i18n/translations.ts` (Spanish only, `{{param}}` interpolation). Missing keys render as the key itself.
+- The color palette is defined in two places: the MUI theme in `App.tsx` and the CSS variables in `styles/designTokesn.css`. Keep them in sync when changing colors.
+- Feedback goes through the `InfoModal` + `showFeedbackModal(severity, message)` pattern (duplicated in `Reserve.tsx` and `Login.tsx`).
+- Use dayjs for all date math. Dates are stored as local date + time strings, with no timezone handling.
+- Commit style: Conventional Commits, e.g. `fix(reserve-limit): …`, `feat: …`.
+
+## Commands
+
+Package manager: **yarn** (yarn.lock).
+
+```bash
+yarn dev       # Vite dev server on http://localhost:5173
+yarn build     # tsc -b && vite build (this is the type check)
+yarn lint      # eslint
+yarn preview
+```
+
+- Required env (`.env`, gitignored): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. Without them `supabase.ts` throws at import time.
+- **There are no tests.** Verify changes with `yarn build` and by running the app.
+- **Lint baseline (as of 2026-12):** `yarn lint` already fails with 4 errors: `any` in `ScheduleModal.tsx:17` and `Reserve.tsx:68`, react-refresh in `useTranslate.tsx`, and set-state-in-effect in `Reserve.tsx:255`. Don't add new ones. When reviewing, separate these existing errors from new ones.
+- The build warns that the bundle chunk is over 500 kB. That is a known warning, not a failure.
+
+## Reviewing changes: checklist
+
+- Does the change rely on Supabase state (columns, policies, triggers, functions) that isn't in this repo? If so, flag it and provide the SQL or function code.
+- Is the 3-reservation limit, or any permission rule, enforced only on the client? Server-side enforcement is required.
+- Are new strings in `translations.ts` and not hardcoded?
+- Are both the past-date/time guards and the cancelled-status filter preserved?
+- Does the invite flow still work for a fresh link, a refreshed page mid-invite, and an expired token?
+- Do `yarn build` and `yarn lint` add no new errors beyond the baseline above?
