@@ -71,7 +71,8 @@ export interface NewReservation {
 export interface BookingFormValues {
     time: string;
     playTime: number;
-    tableId: string;
+    /** Regular users always hold 0 or 1 id; admins may select several tables. */
+    tableIds: string[];
 }
 
 export interface CalendarReservationEvent {

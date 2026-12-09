@@ -8,7 +8,7 @@ import { supabase } from '../lib/supabase';
 import { useTranslate } from '../i18n/useTranslate';
 import { useFeedbackModal } from '../hooks/useFeedbackModal';
 import { useReservations } from '../hooks/useReservations';
-import { cancelReservation, createReservation, sendReservationConfirmationEmail } from '../services/reservations';
+import { cancelReservation, createReservations, sendReservationConfirmationEmail } from '../services/reservations';
 import type { BookingFormValues, CalendarReservationEvent, CurrentProfile } from '../types';
 import { calendarLocalizer, calendarViews, defaultBookingForm, hourOptionValues } from '../utils/constants';
 import {
@@ -82,6 +82,12 @@ const Reserve = ({ user, profile }: Props) => {
       return;
     }
 
+    // UX only: the `enforce_active_user` trigger rejects inserts from inactive accounts.
+    if (profile && !profile.isActive) {
+      showFeedback('warning', translate("reservation.alerts.accountInactive"));
+      return;
+    }
+
     const selectedHour = dayjs(start).format("HH:00");
     const hourOption = hourOptionValues.find((value) => value === selectedHour);
 
@@ -125,7 +131,7 @@ const Reserve = ({ user, profile }: Props) => {
   };
 
   const handleCreateReservation = async () => {
-    if (!bookingForm.tableId) {
+    if (!bookingForm.tableIds.length) {
       showFeedback('warning', translate("reservation.alerts.selectTable"));
       return;
     }
@@ -143,16 +149,17 @@ const Reserve = ({ user, profile }: Props) => {
     setCreatingReservation(true);
 
     try {
-      const { data, error } = await createReservation({
+      const createdByName = getUserDisplayName(user, translate("reservation.unknownUser"));
+      const { data, error } = await createReservations(bookingForm.tableIds.map((tableId) => ({
         user_id: user.id,
-        table_id: bookingForm.tableId,
-        created_by_name: getUserDisplayName(user, translate("reservation.unknownUser")),
+        table_id: tableId,
+        created_by_name: createdByName,
         created_by_email: user.email,
         reservation_date: dayjs(selectedDate).format("YYYY-MM-DD"),
         start_time: `${bookingForm.time}:00`,
         play_time: bookingForm.playTime,
         status: 'confirmed',
-      });
+      })));
 
       if (error) {
         // Server-side rules (e.g. the 3-active-reservations limit) surface here as the error message.
@@ -165,10 +172,17 @@ const Reserve = ({ user, profile }: Props) => {
       setIsBookingModalOpen(false);
       await loadReservations();
 
-      const emailSent = await notifyByEmail(data.id);
+      // One confirmation email per booking action, not per table.
+      const firstReservationId = data[0]?.id;
+      const emailSent = firstReservationId ? await notifyByEmail(firstReservationId) : false;
+      const createdCount = data.length;
+      const successKey = createdCount > 1 ? "reservation.alerts.createManySuccess" : "reservation.alerts.createSuccess";
+      const emailFailedKey = createdCount > 1
+        ? "reservation.alerts.createManySuccessEmailFailed"
+        : "reservation.alerts.createSuccessEmailFailed";
       showFeedback(
         emailSent ? 'success' : 'warning',
-        translate(emailSent ? "reservation.alerts.createSuccess" : "reservation.alerts.createSuccessEmailFailed"),
+        translate(emailSent ? successKey : emailFailedKey, { count: createdCount }),
       );
     } finally {
       setCreatingReservation(false);
@@ -242,6 +256,7 @@ const Reserve = ({ user, profile }: Props) => {
         selectedDate={selectedDate}
         form={bookingForm}
         tables={tables}
+        isAdmin={isAdmin}
         creatingReservation={creatingReservation}
         onFormChange={handleBookingFormChange}
         onClose={handleCloseBooking}

@@ -32,7 +32,7 @@ export const defaultPlayTimeValue = 1;
 export const defaultBookingForm: BookingFormValues = {
     time: defaultHourValue,
     playTime: defaultPlayTimeValue,
-    tableId: "",
+    tableIds: [],
 };
 
 /** Bookings may run up to midnight (24:00) but never into the next day. */

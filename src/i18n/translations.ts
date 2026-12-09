@@ -110,6 +110,10 @@ export const translations = {
                 playTimeLabel: "Tiempo de juego",
                 gameTableLabel: "Mesa de juego",
                 confirmButton: "Confirmar reserva",
+                confirmManyButton: "Confirmar {{count}} reservas",
+                endTimeLabel: "Hora de fin",
+                allTablesOption: "Todas las mesas",
+                selectedTablesCount: "{{count}} mesas seleccionadas",
                 cancelButton: "Cancelar",
             },
             notification: {
@@ -130,6 +134,9 @@ export const translations = {
                 createFailed: "No se pudo crear la reserva. Revisa la información e intenta de nuevo.",
                 createSuccess: "¡Reserva creada! Te enviamos un correo de confirmación.",
                 createSuccessEmailFailed: "Reserva creada, pero no pudimos enviar el correo de confirmación.",
+                createManySuccess: "¡Se crearon {{count}} reservas! Te enviamos un correo de confirmación.",
+                createManySuccessEmailFailed: "Se crearon {{count}} reservas, pero no pudimos enviar el correo de confirmación.",
+                accountInactive: "Tu cuenta está inactiva. Contacta a un administrador para reservar.",
                 selectTable: "Selecciona una mesa para crear la reserva.",
                 pastNotAllowed: "No puedes crear reservas en fechas u horas pasadas.",
                 cancelFailed: "No se pudo cancelar la reserva. Intenta de nuevo.",
@@ -166,6 +173,7 @@ export const translations = {
                 "21:00": "9:00 p. m.",
                 "22:00": "10:00 p. m.",
                 "23:00": "11:00 p. m.",
+                "24:00": "12:00 a. m. (medianoche)",
             },
             playTimeOptions: {
                 "1": "1 h",
