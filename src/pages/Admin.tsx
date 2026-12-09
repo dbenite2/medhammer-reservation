@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Alert, Box, Button, Container, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, Container, Snackbar, Stack, Typography } from "@mui/material";
 import type { AdminUser } from "../types";
 import { useTranslate } from "../i18n/useTranslate";
 import { useFeedbackModal } from "../hooks/useFeedbackModal";
@@ -19,6 +19,8 @@ const Admin = ({ currentUserId }: Props) => {
   const [users, setUsers] = useState<AdminUser[] | null>(null);
   const [usersLoadFailed, setUsersLoadFailed] = useState(false);
   const [pendingUserIds, setPendingUserIds] = useState<string[]>([]);
+  // `open` is kept apart from `message` so the text stays put while the snackbar fades out.
+  const [statusToast, setStatusToast] = useState({ open: false, message: "" });
 
   const loadUsers = async () => {
     const { data, error } = await fetchAdminUsers();
@@ -66,7 +68,11 @@ const Admin = ({ currentUserId }: Props) => {
     }
 
     setUsers((current) => current?.map((row) => (row.id === user.id ? { ...row, is_active: active } : row)) ?? null);
+    const toastKey = active ? "admin.users.activated" : "admin.users.deactivated";
+    setStatusToast({ open: true, message: translate(toastKey, { name: user.display_name ?? user.email }) });
   };
+
+  const closeStatusToast = () => setStatusToast((current) => ({ ...current, open: false }));
 
   const handleInviteError = (message: string) => showFeedback("error", message);
 
@@ -105,6 +111,16 @@ const Admin = ({ currentUserId }: Props) => {
         message={feedbackModal.message}
         handleClose={closeFeedback}
       />
+      <Snackbar
+        open={statusToast.open}
+        autoHideDuration={4000}
+        onClose={closeStatusToast}
+        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+      >
+        <Alert severity="success" variant="filled" onClose={closeStatusToast} sx={{ width: "100%" }}>
+          {statusToast.message}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 };

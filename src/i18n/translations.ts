@@ -60,6 +60,8 @@ export const translations = {
                 empty: "No hay usuarios registrados.",
                 fetchFailed: "No se pudieron cargar los usuarios.",
                 setActiveFailed: "No se pudo cambiar el estado del usuario.",
+                activated: "Usuario activado: {{name}}",
+                deactivated: "Usuario desactivado: {{name}}",
             },
             invite: {
                 title: "Enviar invitaciones",
