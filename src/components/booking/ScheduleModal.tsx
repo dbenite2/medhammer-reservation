@@ -16,9 +16,10 @@ import {
   type SelectChangeEvent,
 } from "@mui/material";
 import dayjs from "dayjs";
-import type { BookingFormValues, GameTable } from "../../types";
+import type { BookingFormValues, GameTable, Member, PersonSelection } from "../../types";
 import { useTranslate } from "../../i18n/useTranslate";
 import { allTablesOptionValue, hourOptionValues, playTimeOptionValues } from "../../utils/constants";
+import PersonFields from "./PersonFields";
 import { getEndHourOptions, getMaxPlayTime, getTableDisplayName, isReservationStartInPast } from "../../utils/functions";
 
 interface Props {
@@ -28,14 +29,28 @@ interface Props {
   tables: GameTable[];
   /** Admins and event organizers pick several tables and an end time up to midnight; regular users one table and 1–5 h. */
   canBulkBook: boolean;
+  currentUserId: string | null;
+  members: Member[];
+  membersLoadFailed: boolean;
   creatingReservation: boolean;
   onFormChange: (changes: Partial<BookingFormValues>) => void;
   onClose: () => void;
   onSubmit: () => void;
 }
 
-const ScheduleModal = ({ open, selectedDate, form, tables, canBulkBook, creatingReservation, onFormChange, onClose, onSubmit }: Props) => {
+const ScheduleModal = ({ open, selectedDate, form, tables, canBulkBook, currentUserId, members, membersLoadFailed, creatingReservation, onFormChange, onClose, onSubmit }: Props) => {
   const translate = useTranslate();
+  // Supabase applies the owner's booking rules, so a booking for someone else gets the regular one-table, 1–5 h form.
+  const canPickSeveral = canBulkBook && form.owner.kind === "none";
+  const getOwnerUserId = (owner: PersonSelection) => {
+    if (owner.kind === "none") return currentUserId;
+    return owner.kind === "member" ? owner.userId : null;
+  };
+  const ownerUserId = getOwnerUserId(form.owner);
+  const partnerUserId = form.partner.kind === "member" ? form.partner.userId : null;
+  const hasInactiveMember = members.some((member) => (
+    !member.is_active && (member.id === ownerUserId || member.id === partnerUserId)
+  ));
   const selectedStartIsPast = isReservationStartInPast(selectedDate, form.time);
   // Closing mid-request wouldn't stop the insert, so the dialog stays put until it settles.
   const handleClose = creatingReservation ? undefined : onClose;
@@ -46,7 +61,19 @@ const ScheduleModal = ({ open, selectedDate, form, tables, canBulkBook, creating
 
   // The end time is derived from start + playTime, so a later start must shrink playTime to stay before midnight.
   const handleStartTimeChange = (time: string) => {
-    onFormChange({ time, playTime: Math.min(form.playTime, getMaxPlayTime(time, canBulkBook)) });
+    onFormChange({ time, playTime: Math.min(form.playTime, getMaxPlayTime(time, canPickSeveral)) });
+  };
+
+  const handleOwnerChange = (owner: PersonSelection) => {
+    const isForSomeoneElse = owner.kind !== "none";
+    const partnerIsOwner = partnerUserId !== null && partnerUserId === getOwnerUserId(owner);
+
+    onFormChange({
+      owner,
+      tableIds: isForSomeoneElse ? form.tableIds.slice(0, 1) : form.tableIds,
+      playTime: Math.min(form.playTime, getMaxPlayTime(form.time, canBulkBook && !isForSomeoneElse)),
+      partner: partnerIsOwner ? { kind: "member", userId: null } : form.partner,
+    });
   };
 
   const handleTablesChange = (event: SelectChangeEvent<string[]>) => {
@@ -69,7 +96,7 @@ const ScheduleModal = ({ open, selectedDate, form, tables, canBulkBook, creating
   };
 
   const renderDurationField = () => {
-    if (!canBulkBook) {
+    if (!canPickSeveral) {
       return (
         <FormControl fullWidth>
           <InputLabel id="booking-play-time-label">{translate("reservation.form.playTimeLabel")}</InputLabel>
@@ -109,7 +136,7 @@ const ScheduleModal = ({ open, selectedDate, form, tables, canBulkBook, creating
   };
 
   const renderTableField = () => {
-    if (!canBulkBook) {
+    if (!canPickSeveral) {
       return (
         <FormControl fullWidth>
           <InputLabel id="booking-table-label">{translate("reservation.form.gameTableLabel")}</InputLabel>
@@ -169,6 +196,15 @@ const ScheduleModal = ({ open, selectedDate, form, tables, canBulkBook, creating
             {dayjs(selectedDate).format(translate("reservation.dateFormat"))}
           </Typography>
           <Divider />
+          {canBulkBook && (
+            <PersonFields
+              person={form.owner}
+              role="owner"
+              members={members.filter((member) => member.id !== currentUserId)}
+              membersLoadFailed={membersLoadFailed}
+              onChange={handleOwnerChange}
+            />
+          )}
           <FormControl fullWidth>
             <InputLabel id="booking-start-time-label">{translate("reservation.form.startTimeLabel")}</InputLabel>
             <Select
@@ -186,6 +222,13 @@ const ScheduleModal = ({ open, selectedDate, form, tables, canBulkBook, creating
           </FormControl>
           {renderDurationField()}
           {renderTableField()}
+          <PersonFields
+            person={form.partner}
+            role="partner"
+            members={members.filter((member) => member.id !== ownerUserId)}
+            membersLoadFailed={membersLoadFailed}
+            onChange={(partner) => onFormChange({ partner })}
+          />
         </Stack>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 3 }}>
@@ -197,7 +240,7 @@ const ScheduleModal = ({ open, selectedDate, form, tables, canBulkBook, creating
           color="primary"
           onClick={onSubmit}
           loading={creatingReservation}
-          disabled={selectedStartIsPast}
+          disabled={selectedStartIsPast || hasInactiveMember}
         >
           {confirmLabel}
         </Button>

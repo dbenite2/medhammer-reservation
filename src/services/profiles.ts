@@ -8,6 +8,11 @@ export const fetchCurrentProfile = (userId: string) => {
         .maybeSingle();
 };
 
+/** Names and active state (no emails) of every member who has signed in; only active members may call it. */
+export const fetchMembers = () => {
+    return supabase.rpc("list_members");
+};
+
 /** Admin-only RPC (raises for everyone else) listing every profile with its auth data. */
 export const fetchAdminUsers = () => {
     return supabase.rpc("admin_list_users");

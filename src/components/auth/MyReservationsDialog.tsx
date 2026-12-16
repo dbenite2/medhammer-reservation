@@ -2,6 +2,7 @@ import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Sta
 import dayjs from "dayjs";
 import type { CalendarReservationEvent } from "../../types";
 import { useTranslate } from "../../i18n/useTranslate";
+import ReservationPerson from "../booking/ReservationPerson";
 
 interface Props {
   open: boolean;
@@ -33,6 +34,20 @@ const MyReservationsDialog = ({ open, reservations, onClose }: Props) => {
                 <Typography>
                   {dayjs(reservation.start).format(timeFormat)} - {dayjs(reservation.end).format(timeFormat)}
                 </Typography>
+                {reservation.guestOwnerName && (
+                  <ReservationPerson
+                    label={translate("reservation.notification.guestOwnerLabel")}
+                    name={reservation.guestOwnerName}
+                    isGuest
+                  />
+                )}
+                {reservation.partnerName && (
+                  <ReservationPerson
+                    label={translate("reservation.notification.partnerLabel")}
+                    name={reservation.partnerName}
+                    isGuest={reservation.partnerIsGuest}
+                  />
+                )}
               </Stack>
             ))}
           </Stack>
