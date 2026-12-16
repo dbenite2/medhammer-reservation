@@ -7,6 +7,7 @@ import './Reserve.css';
 import { supabase } from '../lib/supabase';
 import { useTranslate } from '../i18n/useTranslate';
 import { useFeedbackModal } from '../hooks/useFeedbackModal';
+import { useMembers } from '../hooks/useMembers';
 import { useReservations } from '../hooks/useReservations';
 import { cancelReservation, createReservations, sendReservationConfirmationEmail } from '../services/reservations';
 import type { BookingFormValues, CalendarReservationEvent, CurrentProfile } from '../types';
@@ -15,8 +16,8 @@ import {
   getCalendarDayProps,
   getCalendarSlotProps,
   getFirstAvailableHour,
+  getPersonError,
   getReservationEventProps,
-  getUserDisplayName,
   isReservationDayInPast,
   isReservationStartInPast,
 } from '../utils/functions';
@@ -35,6 +36,7 @@ interface Props {
 const Reserve = ({ user, profile }: Props) => {
   const translate = useTranslate();
   const { tables, events, loadReservations } = useReservations();
+  const { members, membersLoadFailed, loadMembers } = useMembers();
   const { feedbackModal, showFeedback, closeFeedback } = useFeedbackModal();
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [selectedView, setSelectedView] = useState<View>('month');
@@ -111,6 +113,7 @@ const Reserve = ({ user, profile }: Props) => {
     setSelectedDate(start);
     setBookingForm({ ...defaultBookingForm, time: initialTime });
     setIsBookingModalOpen(true);
+    void loadMembers();
   };
 
   const handleBookingFormChange = (changes: Partial<BookingFormValues>) => {
@@ -148,20 +151,24 @@ const Reserve = ({ user, profile }: Props) => {
       return;
     }
 
+    const personError = getPersonError(bookingForm.owner, "owner") ?? getPersonError(bookingForm.partner, "partner");
+
+    if (personError) {
+      showFeedback('warning', translate(personError));
+      return;
+    }
+
     setCreatingReservation(true);
 
     try {
-      const createdByName = getUserDisplayName(user, translate("reservation.unknownUser"));
-      const { data, error } = await createReservations(bookingForm.tableIds.map((tableId) => ({
-        user_id: user.id,
-        table_id: tableId,
-        created_by_name: createdByName,
-        created_by_email: user.email,
-        reservation_date: dayjs(selectedDate).format("YYYY-MM-DD"),
-        start_time: `${bookingForm.time}:00`,
-        play_time: bookingForm.playTime,
-        status: 'confirmed',
-      })));
+      const { data, error } = await createReservations({
+        tableIds: bookingForm.tableIds,
+        reservationDate: dayjs(selectedDate).format("YYYY-MM-DD"),
+        startTime: `${bookingForm.time}:00`,
+        playTime: bookingForm.playTime,
+        owner: bookingForm.owner,
+        partner: bookingForm.partner,
+      });
 
       if (error) {
         // Server-side rules (e.g. the 3-active-reservations limit) surface here as the error message.
@@ -175,7 +182,7 @@ const Reserve = ({ user, profile }: Props) => {
       await loadReservations();
 
       // One confirmation email per booking action, not per table.
-      const firstReservationId = data[0]?.id;
+      const firstReservationId = data[0];
       const emailSent = firstReservationId ? await notifyByEmail(firstReservationId) : false;
       const createdCount = data.length;
       const successKey = createdCount > 1 ? "reservation.alerts.createManySuccess" : "reservation.alerts.createSuccess";
@@ -259,6 +266,9 @@ const Reserve = ({ user, profile }: Props) => {
         form={bookingForm}
         tables={tables}
         canBulkBook={canBulkBook}
+        currentUserId={currentUserId}
+        members={members}
+        membersLoadFailed={membersLoadFailed}
         creatingReservation={creatingReservation}
         onFormChange={handleBookingFormChange}
         onClose={handleCloseBooking}

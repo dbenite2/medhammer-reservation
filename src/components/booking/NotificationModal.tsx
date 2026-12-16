@@ -2,6 +2,7 @@ import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Sta
 import dayjs from "dayjs";
 import type { CalendarReservationEvent } from "../../types";
 import { useTranslate } from "../../i18n/useTranslate";
+import ReservationPerson from "./ReservationPerson";
 
 interface Props {
   reservation: CalendarReservationEvent | null;
@@ -51,6 +52,20 @@ const NotificationModal = ({ reservation, canCancelReservation, cancelingReserva
                 <strong>{detail.label}:</strong> {detail.value}
               </Typography>
             ))}
+            {reservation.guestOwnerName && (
+              <ReservationPerson
+                label={translate("reservation.notification.guestOwnerLabel")}
+                name={reservation.guestOwnerName}
+                isGuest
+              />
+            )}
+            {reservation.partnerName && (
+              <ReservationPerson
+                label={translate("reservation.notification.partnerLabel")}
+                name={reservation.partnerName}
+                isGuest={reservation.partnerIsGuest}
+              />
+            )}
           </Stack>
         </Stack>
       </DialogContent>

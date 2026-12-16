@@ -48,7 +48,7 @@ export interface ReservationTableRef {
     table_number: number;
 }
 
-/** Row shape returned by `reservations.select('*, game_tables(table_number)')`. */
+/** Row shape returned by `fetchActiveReservations`. Signed-out visitors can read it too, so it has no emails. */
 export interface ReservationRow {
     id: string;
     user_id: string;
@@ -58,19 +58,35 @@ export interface ReservationRow {
     play_time: number;
     status: ReservationStatus | null;
     created_by_name: string | null;
-    created_by_email: string | null;
+    /** Who the booking is for when they have no account; `user_id` is then the admin or organizer who booked. */
+    guest_owner_name: string | null;
+    partner_user_id: string | null;
+    partner_name: string | null;
     game_tables: ReservationTableRef | null;
 }
 
-export interface NewReservation {
-    user_id: string;
-    table_id: string;
-    created_by_name: string;
-    created_by_email?: string;
-    reservation_date: string;
-    start_time: string;
-    play_time: number;
-    status: ReservationStatus;
+/** Row shape returned by `rpc('list_members')`: everyone who has signed in, inactive accounts included. */
+export interface Member {
+    id: string;
+    display_name: string;
+    is_active: boolean;
+}
+
+/** Someone named in the booking form: a member, or a guest from outside the club. `userId` is null until a member is picked. */
+export type PersonSelection =
+    | { kind: "none" }
+    | { kind: "member"; userId: string | null }
+    | { kind: "guest"; name: string; email: string };
+
+/** One booking action: creates a reservation per table. */
+export interface NewBooking {
+    tableIds: string[];
+    reservationDate: string;
+    startTime: string;
+    playTime: number;
+    /** Who the booking is for; "none" = the signed-in user. */
+    owner: PersonSelection;
+    partner: PersonSelection;
 }
 
 export interface BookingFormValues {
@@ -78,6 +94,9 @@ export interface BookingFormValues {
     playTime: number;
     /** Regular users always hold 0 or 1 id; admins may select several tables. */
     tableIds: string[];
+    /** Who the booking is for; "none" = the signed-in user. Only admins and organizers can set it. */
+    owner: PersonSelection;
+    partner: PersonSelection;
 }
 
 export interface CalendarReservationEvent {
@@ -85,7 +104,11 @@ export interface CalendarReservationEvent {
     title: string;
     userId: string;
     createdByName: string;
-    createdByEmail: string;
+    /** Empty when the reservation has no partner. */
+    partnerName: string;
+    partnerIsGuest: boolean;
+    /** Empty unless the reservation is for someone outside the club. */
+    guestOwnerName: string;
     tableNumber: string | number;
     tableLabel: string;
     start: Date;

@@ -1,7 +1,7 @@
 import dayjs from "dayjs";
 import type { AuthError, User } from "@supabase/supabase-js";
 import type { Translate } from "../i18n/translate";
-import type { AdminUser, CalendarReservationEvent, CurrentProfile, InviteResult, ProfileRow, ReservationRow } from "../types";
+import type { AdminUser, CalendarReservationEvent, CurrentProfile, InviteResult, PersonSelection, ProfileRow, ReservationRow } from "../types";
 import {
     defaultHourValue,
     hourOptionValues,
@@ -72,14 +72,17 @@ export const getCalendarSlotProps = (date: Date) => (
 export const mapReservationToEvent = (reservation: ReservationRow, translate: Translate): CalendarReservationEvent => {
     const start = dayjs(`${reservation.reservation_date}T${reservation.start_time}`);
     const tableNumber = reservation.game_tables?.table_number ?? "";
-    const createdByName = reservation.created_by_name || reservation.created_by_email || translate("reservation.unknownUser");
+    const createdByName = reservation.created_by_name || translate("reservation.unknownUser");
+    const guestOwnerName = reservation.guest_owner_name ?? "";
 
     return {
         id: reservation.id,
-        title: translate("reservation.eventTitleWithUser", { userName: createdByName }),
+        title: translate("reservation.eventTitleWithUser", { userName: guestOwnerName || createdByName }),
         userId: reservation.user_id,
         createdByName,
-        createdByEmail: reservation.created_by_email || "",
+        partnerName: reservation.partner_name ?? "",
+        partnerIsGuest: Boolean(reservation.partner_name) && !reservation.partner_user_id,
+        guestOwnerName,
         tableNumber,
         tableLabel: getTableDisplayName(tableNumber) || translate("reservation.notification.fallbackTitle"),
         start: start.toDate(),
@@ -93,10 +96,6 @@ export const getUserPreferredName = (user: User) => {
     const name = metadata.preferred_name || metadata.full_name || metadata.name || metadata.user_name;
 
     return typeof name === "string" ? name.trim() : "";
-};
-
-export const getUserDisplayName = (user: User, fallback: string) => {
-    return getUserPreferredName(user) || user.email?.split("@")[0] || fallback;
 };
 
 /** A missing row or null columns fall back to the database defaults (`is_admin` and `event_organizer` false, `is_active` true). */
@@ -124,6 +123,14 @@ export const getEndHourOptions = (time: string) => {
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const isValidEmail = (email: string) => emailPattern.test(email);
+
+/** Translation key for what's missing in a person's fields, or null when they are complete (or unused). */
+export const getPersonError = (person: PersonSelection, role: "owner" | "partner") => {
+    if (person.kind === "member" && !person.userId) return `reservation.alerts.${role}.memberRequired`;
+    if (person.kind === "guest" && !person.name.trim()) return `reservation.alerts.${role}.nameRequired`;
+    if (person.kind === "guest" && !isValidEmail(person.email.trim())) return `reservation.alerts.${role}.emailInvalid`;
+    return null;
+};
 
 /** Splits pasted text on commas, semicolons, spaces and new lines; trims, lowercases and dedupes. */
 export const parseEmailList = (text: string) => {
